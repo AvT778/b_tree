@@ -1,102 +1,94 @@
-#include "splay_tree.h"
+#include "b_tree.h"
 #include <iostream>
+#include <set>
+#include <vector>
+#include <cassert>
+#include <random>
+#include <algorithm>
 
 void section(const char* name) {
     std::cout << "\n=== " << name << " ===\n";
 }
 
-int main() {
-    // проверка поворота
-    section("Rotation test");
-    Node* root = new Node(10);
-    root->left = new Node(5);
-    root->left->parent = root;
-
-    std::cout << "Before: root = " << root->key 
-              << ", left = " << root->left->key << "\n";
-
-    rotateRight(root, root); // Поднимаем 5 наверх
-
-    std::cout << "After: root = " << root->key;
-    if (root->right != nullptr) std::cout << ", right = " << root->right->key;
-    std::cout << "\nRotations: " << Node::rotations << "\n";
-
-    if (root->right->parent == root && root->right != nullptr) {
-        std::cout << "Parent pointers OK.\n";
-    } else {
-        std::cout << "ERROR: parent pointers broken!\n";
+// Вспомогательная функция для сверки rangeQuery со std::set
+void checkRange(const Node* root, const std::set<int>& stdSet, int lo, int hi) {
+    auto bTreeRes = rangeQuery(root, lo, hi);
+    std::vector<int> stdRes;
+    for (int k : stdSet) {
+        if (k >= lo && k <= hi) stdRes.push_back(k);
     }
+    assert(bTreeRes == stdRes && "rangeQuery mismatch with std::set!");
+}
 
-    clear(root);
+int main() {
+    std::cout << "B+ Tree Tests\n";
 
-    // проверка пустоты дерева
+    //1. Тест на пустом дереве
     section("Empty tree");
     Node* tree = nullptr;
+    assert(find(tree, 10) == nullptr);
+    assert(rangeQuery(tree, 1, 100).empty());
     printStats(tree);
 
-    // проверка вставки
-    section("Insert 10, 20, 30");
+    //2. Тест find (попадание и промах)
+    section("Find test");
+    //компилировать когда будут готовы insert и remove 
+    
     tree = insert(tree, 10);
     tree = insert(tree, 20);
-    tree = insert(tree, 30);
-    printStats(tree);
-    std::cout << "Root: " << tree->key << "\n";
+    tree = insert(tree, 5);
+    tree = insert(tree, 15);
+    tree = insert(tree, 25);
 
-    // проверка поиска существующего ключа
-    section("Find 10");
-    tree = find(tree, 10);
-    std::cout << "Root after find: " << tree->key << "\n";
-    std::cout << "Found: " << (tree->key == 10 ? "yes" : "no") << "\n";
-    printStats(tree);
+    assert(find(tree, 10) != nullptr);
+    assert(find(tree, 20) != nullptr);
+    assert(find(tree, 99) == nullptr);
+    std::cout << "Find tests passed!\n";
+    
 
-    // проверка поиска отсутствующего ключа
-    section("Find missing 999");
-    tree = find(tree, 999);
-    if (tree != nullptr) {
-        std::cout << "Root after find: " << tree->key << "\n";
-        std::cout << "Found: " << (tree->key == 999 ? "yes" : "no") << "\n";
-    } else {
-        std::cout << "Tree is empty\n";
+    //3. Тест rangeQuery с пересечением листьев
+    section("RangeQuery test");
+    
+    checkRange(tree, {5, 10, 15, 20, 25}, 5, 15);   // Границы внутри
+    checkRange(tree, {5, 10, 15, 20, 25}, 0, 100);  // Весь диапазон
+    checkRange(tree, {5, 10, 15, 20, 25}, 10, 20);  // Между ключами
+    checkRange(tree, {5, 10, 15, 20, 25}, 99, 100); // Промах
+    std::cout << "RangeQuery tests passed!\n";
+    
+
+    // 4. Сверка со std::set на Random
+    section("Random test vs std::set");
+    
+    std::mt19937 rng(42);
+    std::uniform_int_distribution<int> dist(0, 1000);
+    std::set<int> stdSet;
+    for (int i = 0; i < 100; ++i) {
+        int key = dist(rng);
+        stdSet.insert(key);
+        tree = insert(tree, key);
     }
+    // Проверяем find для всех ключей из set
+    for (int k : stdSet) assert(find(tree, k) != nullptr);
+    // Проверяем rangeQuery
+    checkRange(tree, stdSet, 200, 800);
     printStats(tree);
-
-    // проверка удаления существующего ключа
-    section("Remove 20");
-    tree = remove(tree, 20);
-    printStats(tree);
-
-    // проверка удаления отсутствующего ключа
-    section("Remove missing 999");
-    tree = remove(tree, 999);
-    printStats(tree);
-
-    // проверка повторной вставки
-    section("Duplicate insert 30");
-    tree = insert(tree, 30);
-    printStats(tree);
+    std::cout << "Random test passed!\n";
     
-    // проверка удаления корня
-    section("Remove root");
-    tree = remove(tree, tree->key);
-    printStats(tree);
-
-    // проверка удаления последнего узла
-    section("Remove last node");
-    tree = remove(tree, tree->key);
-    printStats(tree);
-
-    // проверка очистки
-    section("Clear");
+    
+    //5. Sorted и Hotspot (заготовки)
+    section("Sorted / Hotspot tests");
+    
     clear(tree);
-    printStats(tree);
-
-    // проверка с возрастающей последовательностью
-    section("Sorted insert 1..10");
-    Node* sorted = nullptr;
-    for (int i = 1; i <= 10; i++) sorted = insert(sorted, i);
-    printStats(sorted);
-    std::cout << "Root: " << sorted->key << "\n";
-    clear(sorted);
+    std::set<int> sortedSet;
+    for (int i = 0; i < 100; ++i) {
+        sortedSet.insert(i);
+        tree = insert(tree, i);
+    }
+    checkRange(tree, sortedSet, 10, 90);
+    std::cout << "Sorted test passed!\n";
     
+
+    clear(tree);
+    std::cout << "\n=== All tests finished ===\n";
     return 0;
 }
