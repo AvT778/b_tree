@@ -52,3 +52,10 @@ struct TreeStats {
 TreeStats getStats(const Node* root);
 void printStats(const Node* root);
 void clear(Node*& root);
+
+void borrowFromPrev(Node* x, int idx);
+void borrowFromNext(Node* x, int idx);
+void merge(Node* x, int idx);
+void fixChild(Node* x, int idx);
+Node* removeRec(Node* x, int key, bool& removed);
+Node* remove(Node* root, int key);
