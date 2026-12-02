@@ -59,3 +59,6 @@ void merge(Node* x, int idx);
 void fixChild(Node* x, int idx);
 Node* removeRec(Node* x, int key, bool& removed);
 Node* remove(Node* root, int key);
+void splitChild(Node* parent, int i);
+Node* insertNonFull(Node* root, int key);
+Node* insert(Node* root, int key)
