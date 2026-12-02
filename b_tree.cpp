@@ -256,3 +256,100 @@ Node* remove(Node* root, int key) {
     }
     return root;    // возвращаем корень
 }
+
+void splitChild(Node* parent, int i) {
+    Node* full  = parent->children[i];
+    Node* right = new Node(full->leaf);
+    Node::splits++;
+
+    if (full->leaf) {
+        // ЛИСТ: средний ключ КОПИРУЕТСЯ наверх (остаётся в правом листе)
+        int mid = T - 1;
+        right->n = full->n - mid;                 // = T
+        for (int j = 0; j < right->n; ++j)
+            right->keys[j] = full->keys[mid + j];
+        full->n = mid;                            // = T-1
+
+        // вставка разделителя в parent
+        for (int j = parent->n; j > i; --j)
+            parent->keys[j] = parent->keys[j - 1];
+        parent->keys[i] = right->keys[0];
+
+        // вставка указателя на right
+        for (int j = parent->n + 1; j > i + 1; --j)
+            parent->children[j] = parent->children[j - 1];
+        parent->children[i + 1] = right;
+        parent->n++;
+
+        // связывание листьев в список
+        right->next = full->next;
+        right->prev = full;
+        if (full->next) full->next->prev = right;
+        full->next = right;
+    } else {
+        // ВНУТРЕННИЙ: средний ключ ПОДНИМАЕТСЯ (удаляется из детей)
+        int mid   = T - 1;
+        int upKey = full->keys[mid];
+
+        right->n = full->n - mid - 1;             // = T-1
+        for (int j = 0; j < right->n; ++j)
+            right->keys[j] = full->keys[mid + 1 + j];
+        for (int j = 0; j <= right->n; ++j)
+            right->children[j] = full->children[mid + 1 + j];
+        full->n = mid;                            // = T-1
+
+        for (int j = parent->n; j > i; --j)
+            parent->keys[j] = parent->keys[j - 1];
+        parent->keys[i] = upKey;
+
+        for (int j = parent->n + 1; j > i + 1; --j)
+            parent->children[j] = parent->children[j - 1];
+        parent->children[i + 1] = right;
+        parent->n++;
+    }
+}
+
+// Вставка в неполный узел (спуск с упреждающим расщеплением)
+Node* insertNonFull(Node* root, int key) {
+    if (root->leaf) {
+        int pos = root->n;
+        while (pos > 0 && root->keys[pos - 1] > key) {
+            root->keys[pos] = root->keys[pos - 1];
+            --pos;
+        }
+        root->keys[pos] = key;
+        root->n++;
+        return root;
+    }
+
+    int i = 0;
+    while (i < root->n && key >= root->keys[i]) ++i;
+
+    if (root->children[i]->n == 2*T - 1) {
+        splitChild(root, i);
+        if (key >= root->keys[i]) ++i;
+    }
+    return insertNonFull(root->children[i], key);
+}
+
+// Публичная вставка
+Node* insert(Node* root, int key) {
+    if (!root) {
+        root = new Node(true);
+        root->keys[0] = key;
+        root->n = 1;
+        return root;
+    }
+
+    if (root->n == 2*T - 1) {
+        Node* newRoot = new Node(false);
+        newRoot->children[0] = root;
+        splitChild(newRoot, 0);
+        int i = (key >= newRoot->keys[0]) ? 1 : 0;
+        insertNonFull(newRoot->children[i], key);
+        return newRoot;
+    }
+
+    insertNonFull(root, key);
+    return root;
+}
